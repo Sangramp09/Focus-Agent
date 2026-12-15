@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FocusAgent — Privacy-First Productivity Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/style.css">
+<script src="/static/vendor/chart.umd.js"></script>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark">◆</span>
+      <div class="brand-text">
+        <span class="brand-name">FocusAgent</span>
+        <span class="brand-sub">Privacy-first productivity</span>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-tab="dashboard">
+        <span class="nav-icon">▣</span> Dashboard
+      </button>
+      <button class="nav-item" data-tab="analytics">
+        <span class="nav-icon">◈</span> Analytics
+      </button>
+      <button class="nav-item" data-tab="history">
+        <span class="nav-icon">☰</span> History
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <span class="nav-icon">⚙</span> Settings
+      </button>
+      <button class="nav-item" data-tab="about">
+        <span class="nav-icon">ⓘ</span> About
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="detection-pill" id="detection-pill">
+        <span class="dot"></span> <span id="detection-label">Checking mode…</span>
+      </div>
+      <div class="privacy-note">All data stays on this device — local SQLite only.</div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ===================== DASHBOARD ===================== -->
+    <section class="tab-panel" id="tab-dashboard">
+      <header class="panel-header">
+        <div>
+          <h1>Live Monitor</h1>
+          <p class="subtitle">Real-time on-track / off-track detection, refreshed every 2 seconds.</p>
+        </div>
+        <div class="header-actions">
+          <select id="goal-mode-select" class="goal-select">
+            <option value="coding">🎯 Goal: Coding</option>
+            <option value="studying">🎯 Goal: Studying</option>
+            <option value="writing">🎯 Goal: Writing</option>
+            <option value="deep work">🎯 Goal: Deep Work</option>
+          </select>
+          <button id="toggle-monitor-btn" class="btn btn-primary">Start Monitoring</button>
+        </div>
+      </header>
+
+      <div id="streak-strip" class="streak-strip hidden" aria-live="polite">
+        <span class="streak-dot"></span>
+        <span id="streak-text"></span>
+      </div>
+
+      <div class="grid grid-3">
+        <div class="card stat-card">
+          <span class="stat-label">Current Activity</span>
+          <span class="stat-value" id="current-window">Not monitoring</span>
+          <span class="stat-tag" id="current-type-tag">—</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Productivity Score</span>
+          <span class="stat-value big" id="prod-score">0%</span>
+          <span class="stat-sub" id="session-length">Session: 0 min</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Time Off-Track</span>
+          <span class="stat-value big warn" id="dist-time">0 min</span>
+          <span class="stat-sub" id="current-streak">Current streak: 0s</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Session Breakdown</h2>
+        <div class="bar-track">
+          <div class="bar-segment bar-productive" id="bar-productive" style="width:0%"></div>
+          <div class="bar-segment bar-neutral" id="bar-neutral" style="width:0%"></div>
+          <div class="bar-segment bar-distraction" id="bar-distraction" style="width:0%"></div>
+        </div>
+        <div class="bar-legend">
+          <span><i class="dot dot-productive"></i> Productive <b id="legend-productive">0 min</b></span>
+          <span><i class="dot dot-neutral"></i> Neutral <b id="legend-neutral">0 min</b></span>
+          <span><i class="dot dot-distraction"></i> Distraction <b id="legend-distraction">0 min</b></span>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <h2 class="card-title">Focus over this session</h2>
+          <div class="chart-box"><canvas id="chart-timeline"></canvas></div>
+          <p class="empty-msg hidden" id="timeline-empty">Start monitoring to see your focus line build up.</p>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Top distractions this session</h2>
+          <div class="chart-box"><canvas id="chart-live-distractions"></canvas></div>
+          <p class="empty-msg" id="live-distractions-empty">No distractions yet. Nice.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Recent nudges</h2>
+        <ul id="recent-nudges" class="nudge-log"><li class="empty-msg">No nudges yet.</li></ul>
+      </div>
+    </section>
+
+    <!-- ===================== ANALYTICS ===================== -->
+    <section class="tab-panel hidden" id="tab-analytics">
+      <header class="panel-header">
+        <div>
+          <h1>ML Insights</h1>
+          <p class="subtitle">Three local models trained on your session history — nothing leaves this device.</p>
+        </div>
+        <span class="badge" id="sessions-analyzed-badge">0 sessions analyzed</span>
+      </header>
+
+      <div class="grid grid-3">
+        <div class="card">
+          <h2 class="card-title">Anomaly Detection</h2>
+          <p class="model-sub">Isolation Forest</p>
+          <div id="anomaly-box" class="status-box status-neutral">Not enough data yet</div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Trend Prediction</h2>
+          <p class="model-sub">Linear Regression</p>
+          <div class="trend-display">
+            <span id="trend-arrow" class="trend-arrow">→</span>
+            <div>
+              <div id="trend-label" class="trend-label">Not enough data yet</div>
+              <div class="trend-numbers">
+                Now: <b id="trend-current">--</b>% &nbsp;→&nbsp; Next: <b id="trend-predicted">--</b>%
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Pattern Clusters</h2>
+          <p class="model-sub">K-Means</p>
+          <div id="pattern-list" class="pattern-list">
+            <span class="empty-msg">Not enough data yet</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <h2 class="card-title">Productivity per session</h2>
+          <div class="chart-box"><canvas id="chart-sessions"></canvas></div>
+          <p class="empty-msg hidden" id="sessions-empty">Finish a session to see your history here.</p>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Last 7 days (minutes)</h2>
+          <div class="chart-box"><canvas id="chart-daily"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <h2 class="card-title">Focus by time of day</h2>
+          <div class="chart-box"><canvas id="chart-hours"></canvas></div>
+          <p class="empty-msg hidden" id="hours-empty">Needs a few sessions at different times.</p>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Biggest distractions overall</h2>
+          <div class="chart-box"><canvas id="chart-top-distractions"></canvas></div>
+          <p class="empty-msg hidden" id="top-empty">No distractions recorded yet.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Quick Insights</h2>
+        <ul id="insights-list" class="insights-list">
+          <li>Start a monitoring session to generate insights.</li>
+        </ul>
+      </div>
+
+      <div class="card" id="classifier-card">
+        <h2 class="card-title">Local classifier</h2>
+        <p class="model-sub" id="classifier-model">Loading model details…</p>
+        <p class="about-text" id="classifier-bench"></p>
+        <div class="try-row">
+          <input type="text" id="try-title" placeholder="Paste a window title, e.g. Lofi Girl - YouTube - Google Chrome" />
+          <button class="btn btn-ghost" id="try-btn">Classify</button>
+        </div>
+        <div id="try-result" class="status-box status-neutral hidden"></div>
+      </div>
+    </section>
+
+    <!-- ===================== HISTORY ===================== -->
+    <section class="tab-panel hidden" id="tab-history">
+      <header class="panel-header">
+        <div>
+          <h1>Session History</h1>
+          <p class="subtitle">Every past session, stored locally in <code>focusagent.db</code>.</p>
+        </div>
+        <button id="refresh-history-btn" class="btn btn-ghost">Refresh</button>
+      </header>
+
+      <div class="card">
+        <table class="data-table" id="history-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Started</th><th>Goal</th><th>Productive</th><th>Distraction</th><th>Score</th><th>Mode</th>
+            </tr>
+          </thead>
+          <tbody id="history-body">
+            <tr><td colspan="7" class="empty-msg">No sessions recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== SETTINGS ===================== -->
+    <section class="tab-panel hidden" id="tab-settings">
+      <header class="panel-header">
+        <div>
+          <h1>Settings</h1>
+          <p class="subtitle">Tune nudge sensitivity and monitoring behaviour.</p>
+        </div>
+      </header>
+
+      <div class="card settings-form">
+        <label>
+          Default goal mode
+          <select id="setting-goal-mode">
+            <option value="coding">Coding</option>
+            <option value="studying">Studying</option>
+            <option value="writing">Writing</option>
+            <option value="deep work">Deep Work</option>
+          </select>
+        </label>
+
+        <label>
+          Check interval (seconds)
+          <input type="number" id="setting-interval" min="2" max="30" />
+        </label>
+
+        <label>
+          Low nudge threshold (seconds off-track)
+          <input type="number" id="setting-low" min="30" />
+        </label>
+
+        <label>
+          Medium nudge threshold (seconds off-track)
+          <input type="number" id="setting-medium" min="60" />
+        </label>
+
+        <label>
+          High nudge threshold (seconds off-track)
+          <input type="number" id="setting-high" min="120" />
+        </label>
+
+        <label>
+          Snooze length (minutes)
+          <input type="number" id="setting-snooze" min="1" max="60" />
+        </label>
+
+        <label>
+          Repeat the final nudge every (seconds, while still off-track)
+          <input type="number" id="setting-repeat" min="60" />
+        </label>
+
+        <label>
+          Popup closes itself after (seconds)
+          <input type="number" id="setting-popup-timeout" min="5" max="120" />
+        </label>
+
+        <label class="check-row">
+          <input type="checkbox" id="setting-desktop-popup" />
+          Show the nudge popup on my desktop (works even when this tab is hidden)
+        </label>
+
+        <label class="check-row">
+          <input type="checkbox" id="setting-sound" />
+          Play a soft sound with each nudge
+        </label>
+
+        <div>
+          <button id="save-settings-btn" class="btn btn-primary">Save Settings</button>
+          <span id="settings-saved-msg" class="saved-msg hidden">Saved ✓</span>
+        </div>
+      </div>
+
+      <div class="card settings-form">
+        <h2 class="card-title">Try the nudge popup</h2>
+        <p class="about-text">Shows a sample nudge right now, so you can see exactly what you will get. Nothing is saved.</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost test-nudge-btn" data-severity="low">Gentle</button>
+          <button class="btn btn-ghost test-nudge-btn" data-severity="medium">Firmer</button>
+          <button class="btn btn-ghost test-nudge-btn" data-severity="high">Final</button>
+        </div>
+        <p class="empty-msg hidden" id="test-nudge-note"></p>
+      </div>
+
+      <div class="card settings-form">
+        <h2 class="card-title">What FocusAgent has learned from you</h2>
+        <p class="about-text">When you tap “Not a distraction” on a nudge, that app or site is treated as on-track from then on. Remove an entry to undo it.</p>
+        <ul id="learned-list" class="nudge-log"><li class="empty-msg">Nothing yet.</li></ul>
+      </div>
+    </section>
+
+    <!-- ===================== ABOUT ===================== -->
+    <section class="tab-panel hidden" id="tab-about">
+      <header class="panel-header">
+        <div>
+          <h1>About FocusAgent</h1>
+          <p class="subtitle">Team FocusAgent — Mega Project</p>
+        </div>
+      </header>
+
+      <div class="card">
+        <h2 class="card-title">Abstract</h2>
+        <p class="about-text">
+          FocusAgent is a privacy-focused AI agent for Windows that helps users maintain focus by
+          monitoring real-time application activity. Using a local machine learning classifier, the
+          system distinguishes between productive work and distractions without sending any data to
+          the cloud. When a distraction is detected for more than a set threshold, the agent triggers a
+          "Gentle Nudge" notification. All activity data is stored in a local SQLite database, allowing
+          users to review their productivity through a personal analytics dashboard.
+        </p>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <h2 class="card-title">Objectives</h2>
+          <ul class="plain-list">
+            <li>Identify and track real-time user activity (window titles, app usage) as core input for focus monitoring.</li>
+            <li>Implement a local ML classification model to accurately distinguish "On-Track" vs "Off-Track" distractions.</li>
+            <li>Design a privacy-first system using a local SQLite database so all user activity logs remain stored securely on-device.</li>
+            <li>Provide non-intrusive "Gentle Nudge" popup alerts and a detailed analytics dashboard to visualize and improve productivity.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2 class="card-title">System Architecture</h2>
+          <ul class="plain-list">
+            <li><b>Monitor</b> — reads the active window every 5s (native OS API, or simulation fallback).</li>
+            <li><b>Classifier</b> — local Naive Bayes model (TF-IDF features) labels each activity On-Track or Off-Track, with keyword rules as a safety net.</li>
+            <li><b>Tracker + SQLite</b> — accumulates durations per session and persists them locally.</li>
+            <li><b>Nudge Engine</b> — fires a popup at 2 / 5 / 10 minutes of continuous distraction; you can snooze it or say “Not a distraction”.</li>
+            <li><b>ML Engine</b> — Isolation Forest, Linear Regression, K-Means run over session history.</li>
+            <li><b>Dashboard</b> — this live web UI, refreshed every 5–10 seconds.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Gentle Nudge popup (in-dashboard) -->
+<div id="nudge-toast" class="nudge-toast hidden" role="alertdialog" aria-live="assertive" aria-labelledby="toast-title" data-severity="low">
+  <div class="toast-stripe"></div>
+  <div class="toast-body">
+    <div class="toast-head">
+      <strong id="toast-title">Gentle nudge</strong>
+      <button id="toast-close" class="toast-x" aria-label="Dismiss nudge">×</button>
+    </div>
+    <p id="toast-message"></p>
+    <p id="toast-window" class="toast-window"></p>
+    <div class="toast-actions">
+      <button id="toast-ack" class="btn btn-primary">Back to work</button>
+      <button id="toast-snooze" class="btn btn-ghost">Snooze</button>
+      <button id="toast-notme" class="toast-link">Not a distraction</button>
+    </div>
+  </div>
+  <div class="toast-timer"><span id="toast-timer-bar"></span></div>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>

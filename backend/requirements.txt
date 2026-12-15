@@ -1,0 +1,9 @@
+Flask==3.1.3
+numpy==2.4.4
+scikit-learn==1.8.0
+
+# Windows-only: enables REAL active-window detection (auto-detected).
+# If this fails to install on non-Windows systems, FocusAgent automatically
+# falls back to Simulation Mode - no code changes needed.
+pywin32==311; sys_platform == "win32"
+psutil==7.2.1
